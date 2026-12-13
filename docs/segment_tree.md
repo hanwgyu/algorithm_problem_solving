@@ -1,213 +1,210 @@
 # Segment Tree
 
-- Array가 주어질 때 특정 범위의 연속된 Subarray의 min값을 빠르게 구할 수 있음.
-- 아이디어: 일종의 merge sort.
-- range를 반씩 쪼개서 미리 2N-1 공간에 저장해놓고, 찾을 때도 반씩 쪼개가면서 찾음.
+구간을 반씩 나누고 각 노드에 구간 합, 최솟값, 최댓값 등을 저장한다. 아래 구현은 모두 Python `dict`를 사용한다.
 
-## Complexity
-- Build: O(N) / O(N)
-- Query: O(logN)
-- Update: O(logN)
+- 구간은 오른쪽 끝을 제외한 `[start, end)`로 통일한다. 예를 들어 `[2, 5)`는 인덱스 2, 3, 4를 포함한다.
+- 루트는 `1`, 왼쪽과 오른쪽 자식은 `2 * idx`, `2 * idx + 1`이다. 부모는 `idx // 2`다.
+- `mid = (start + end) // 2`로 나누면 두 자식의 범위는 `[start, mid)`, `[mid, end)`다.
 
-## 구현 방법
-- 트리를 array로 구현
-    - 자세한 링크: https://www.notion.so/Segment-Tree-f9b8cb797a6d4c7e95eaf02167bc586a?pvs=21
-- Node라는 객체 생성해서 풀기
-    - https://leetcode.com/problems/range-sum-query-mutable/discuss/75784/Python%3A-Well-commented-solution-using-Segment-Trees
-- array인데 더 쉬운 구현
-    - https://www.geeksforgeeks.org/segment-tree-efficient-implementation/
+| 구현 | 초기화 | 업데이트 | 조회 | 공간 |
+| --- | --- | --- | --- | --- |
+| 초기값이 주어진 구간 최솟값 트리 | O(N) | O(log N) | O(log N) | O(N) |
+| 초기값이 모두 같은 동적 트리 + Lazy Propagation | O(1) | O(log N) | O(log N) | O(min(N, 1 + Q log N)) |
 
-- **중요** Dynamic Segment Tree : build를 한번에 하지 않고, update 요청이 올때마다 노드를 구성함.
-  - https://leetcode.com/problems/range-module/description/ 이 문제 보기
+N은 전체 구간 길이, Q는 연산 횟수다. 시간은 딕셔너리 접근이 평균 O(1)일 때 기준이다. 첫 번째 구현은 모든 노드를 만들고, 두 번째 구현은 필요한 노드만 만든다.
 
-## 자세히
+## 1. Point Set + Range Min
 
-**Segment Tree**
-
-https://www.youtube.com/watch?v=ZBHKZF5w4YU
-
-- Array가 주어질때 특정 범위의 연속된 Subarray의 min값을 빠르게 구할수 있음. (O(logN))
-
-Array로 구현.  O(N) 공간이 필요함.
-
-### 트리 구조
-
-- Array 원소들이 Tree의 Leaf가 되고, 위로 올라가면서 노드들은 Leaf들을 합친 특정 구역의 min값을 표현함.
-- 반씩 나눠서 모든 원소를 Leaf로 설정함. 그 위로 올라가면서 연산 (min)값을 각 노드에 저장. 각 노드가 표현하는 범위는 Leaf에서부터 올라오면서 합치면 알 수 있다.
+초기값이 주어지면 리프에 각 값을 저장하고, 부모에 두 자식의 최솟값을 저장한다. 한 값을 바꿀 때는 그 위치를 포함하는 경로만 다시 계산한다.
 
 ![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/a2506dc9-aad8-457a-af16-8afa9a65ae6b/Untitled.png)
 
-### **값 찾기 (특정 범위의 최솟값을 찾을때 )**
-
-1. Totally Overlap : 트리 노드의 범위([1,4])가 찾고자하는 구역([1,5])에 완전히 속하면 **해당 노드의 값을 가지고** 리턴. 바로 올라가서 계산
-2. Partially Overlap : 트리 노드의 범위([1,5])와 찾고자하는 구역([1,4])이 **일부가 겹치면 트리노드의 왼쪽, 오른쪽 자식을 모두 내려가서** 다시 찾음
-3. No Overlap : 현재 노드의 값으로는 도움이 안됨. float('inf') 리턴하고 위로 올라감.
-
-각 구역에서 min값을 계산하면서 올라와서 최종적으로 Root에서 min값을 계산.
-
-postorder로 돌고, min 값을 계산함.
+| 조회 구간과 현재 노드의 관계 | 처리 |
+| --- | --- |
+| 겹치지 않음 | `min` 결과에 영향을 주지 않는 `inf` 반환 |
+| 조회 구간이 현재 노드를 완전히 포함 | `tree[idx]` 반환 |
+| 일부만 겹침 | 양쪽 자식의 조회 결과 중 작은 값 반환 |
 
 ![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/b38c114c-7075-489f-a678-ec089d55e349/Untitled.png)
 
-### 1. **생성할때**
-
 ![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/64bd5c74-6a2c-4b70-82b4-b68660dbabda/Untitled.png)
 
-- (N x 2 - 1) 개의 원소가 필요하고(N 을 1로 줄이는 것과 동일하기때문), Array로 구현한다.
-- tree의 root부터 순차적으로 array에 저장하는 방식.
-- Child, parent 의 위치 구하기
-    - child : 2i+1, 2i+2 가 left, right child가 됨.
-    - parent : (i-1)//2가 parent가 됨.
-- postorder로 dfs를 돌면서 가장 leaf의 값부터 채운 후, 위로 올라오면서 min값을 계산해 저장해나아감.
-
 ```python
-def build(low: int, high: int, pos: int):
-    """
-    low~high 까지가 array내 인덱스 범위를 표현함.
-    pos 는 segtree 내 인덱스.
-    low==high일때 해당 pos에 값을 저장.
-    """
-    if low == high:
-        segtree[pos] = array[low]
-        return
-    mid = (low+high)//2
-    build(low, mid, 2*pos+1)
-    build(mid+1, high, 2*pos+2)
-    segtree[pos] = min(segtree[2*pos+1], segtree[2*pos+2])
-
-```
-
-```python
-N = len(array)
-segtree = [0 for _ in range(4*N)]
-build(0, N-1, 0)
-```
-
-### 2. 값 찾기 함수
-
-```python
-def find(low: int, high: int, pos: int, target_low: int, target_high: int) -> int:
-    # total overlap (target 범위 (target_low~target_high)가 tree 원소의 범위(low~high)를 포함함. 그냥 그대로 쓰면됨.)
-    if low <= target_low and target_high <= high:
-        return segtree[pos]
-    # No overlap (tree 원소의 범위와 target 범위가 완전히 어긋남. 그냥 무한대를 리턴.)
-    elif target_high < low or high < target_low:
-        return float('inf')
-   # Partial overlap (일부 겹침. left, right child로 이동한 후 min을 리턴.)
-    mid = (low+high) // 2
-    return min(find(low, mid, 2*pos+1, target_low, target_high), find(mid+1, high, 2*pos+2, target_low, target_high))
-```
-
-```python
-find(0, N-1, 0, target_low, target_high)
-```
-
-### 3. 업데이트
-
-- array의 값이 업데이트 되면, 해당 index를 포함하는 모든 tree의 node도 업데이트 필요.
-- 트리 생성과 동일하게 구현, 예외처리만 추가함.
-- log(N)만큼 걸림.
-
-```python
-def update(self, index: int, val: int) -> None:
-        self.nums[index] = val
-        def updateInTree(low, high, pos, index):
-            if index < low or high < index:
-                return
-            if low == high:
-                self.segment_tree[pos] = self.nums[low]
-                return 
-            mid = (low+high) // 2
-            updateInTree(low, mid, 2*pos+1, index)
-            updateInTree(mid+1, high, 2*pos+2, index)
-            self.segment_tree[pos] = self.segment_tree[2*pos+1] + self.segment_tree[2*pos+2]
-        updateInTree()
-```
+from math import inf
 
 
+class MinSegmentTree:
+    def __init__(self, values):
+        if not values:
+            raise ValueError("values must be nonempty")
+        self.n = len(values)
+        self.tree = {}
+        self._build(1, 0, self.n, values)
 
----
-## Lazy Propogation
-
-느리게 갱신되는 세그먼트 트리(Segment Tree with Lazy Propagation)는 특정 구간 [left, right] 전체에 값을 더하거나 변경하는 작업을 O(\(\log \) N)에 처리하기 위한 기법입니다.
-일반 세그먼트 트리로 구간 전체를 수정하려면 리프 노드까지 전부 내려가야 하므로 O(N)이 걸리지만, Lazy Propagation은 당장 필요하지 않은 업데이트를 lazy 배열에 미뤄두었다가 나중에 그 노드를 방문할 때만 자식에게 물려주는 방식을 사용합니다.
-
-
-
-핵심 동작 원리
-
-1. lazy 배열 추가: tree와 똑같은 크기(4 * N)의 lazy 배열을 만들어 각 노드에 밀린 업데이트 값을 저장합니다.
-2. 전파(_push) 함수: 어떤 노드에 방문했을 때 lazy[node] != 0이면 다음 두 가지를 수행합니다.
-  - 현재 노드의 tree[node]에 (구간 길이) * lazy[node]만큼 반영합니다.
-  - 리프 노드가 아니라면 왼쪽/오른쪽 자식 노드의 lazy에 값을 넘겨주고, 자신의 lazy[node]는 0으로 초기화합니다.
-3. 구간 업데이트(_update_range): 현재 노드의 구간이 업데이트하려는 범위에 완전히 포함되면, 더 이상 아래로 내려가지 않고 현재 노드에 값을 반영한 뒤 자식들에게 lazy만 남기고 즉시 종료합니다.
-
-
-```py
-from collections import defaultdict
-
-
-class SegmentTree:
-    def __init__(self, n):
-        self.n = n
-        self.tree = defaultdict(int)
-        self.lazy = defaultdict(int)
-
-    def update(self, left, right, val):
-        self._update(left, right, val, 0, self.n, 1)
-
-    def query(self, left, right):
-        return self._query(left, right, 0, self.n, 1)
-
-    def _apply(self, idx, start, end, val):
-        self.tree[idx] += (end - start) * val
-        self.lazy[idx] += val
-
-    def _push_down(self, idx, start, end):
-        if idx not in self.lazy:
+    def _build(self, idx, start, end, values):
+        if end - start == 1:
+            self.tree[idx] = values[start]
             return
 
         mid = (start + end) // 2
-        val = self.lazy.pop(idx)
+        self._build(2 * idx, start, mid, values)
+        self._build(2 * idx + 1, mid, end, values)
+        self._pull(idx)
 
-        self._apply(idx * 2, start, mid, val)
-        self._apply(idx * 2 + 1, mid, end, val)
+    def _pull(self, idx):
+        self.tree[idx] = min(self.tree[2 * idx], self.tree[2 * idx + 1])
 
-    def _update(self, left, right, val, start, end, idx):
-        # No overlap
-        if right <= start or end <= left:
+    def update(self, pos, val):
+        if not 0 <= pos < self.n:
+            raise IndexError(pos)
+        self._update(1, 0, self.n, pos, val)
+
+    def _update(self, idx, start, end, pos, val):
+        if end - start == 1:
+            self.tree[idx] = val
             return
 
-        # Full overlap
+        mid = (start + end) // 2
+        if pos < mid:
+            self._update(2 * idx, start, mid, pos, val)
+        else:
+            self._update(2 * idx + 1, mid, end, pos, val)
+        self._pull(idx)
+
+    def query(self, left, right):
+        return self._query(1, 0, self.n, left, right)
+
+    def _query(self, idx, start, end, left, right):
+        if right <= start or end <= left:
+            return inf
+        if left <= start and end <= right:
+            return self.tree[idx]
+
+        mid = (start + end) // 2
+        return min(
+            self._query(2 * idx, start, mid, left, right),
+            self._query(2 * idx + 1, mid, end, left, right),
+        )
+
+
+st = MinSegmentTree([5, 2, 7, 4])
+assert st.query(1, 4) == 2
+st.update(1, 8)
+assert st.query(1, 4) == 4
+```
+
+## 2. Dynamic Segment Tree + Lazy Propagation
+
+기본 템플릿은 **Range Add + Range Sum**이다. 길이 N인 구간 전체가 0으로 시작하므로 빈 딕셔너리 두 개로 시작할 수 있다.
+
+- `tree[idx]`는 현재 구간의 합이다. 아직 생성되지 않은 노드는 `.get(idx, 0)`으로 읽는다.
+- `lazy[idx]`는 현재 합에 이미 반영했지만 자식에게 아직 전달하지 않은 **원소당 증가량**이다.
+- `_apply`는 구간 전체가 포함될 때 합을 갱신하고 자식에게 전달할 값을 기록한다.
+- `_push_down`은 일부만 겹쳐 자식으로 내려가기 전에 부모의 기록을 꺼내 양쪽 자식에 적용한다. 조회 중에도 노드가 생길 수 있다.
+- 업데이트 후에는 두 자식의 값을 합쳐 부모를 갱신한다. 조회 후에는 부모의 합이 그대로이므로 이 과정이 필요 없다.
+
+예를 들어 `update(0, 8, 3)`을 호출하면 루트에만 `tree[1] = 24`, `lazy[1] = 3`이 저장된다. 이후 `query(0, 4)`를 호출하면 두 자식에 각각 합 12와 증가량 3을 기록하고 루트의 lazy를 지운다. 루트의 합은 24로 유지된다.
+
+### 템플릿
+
+문제에 따라 **①~⑤**만 바꾼다. 입력은 정수이고 `0 <= left <= right <= n`이라고 가정한다.
+
+```python
+from math import inf
+from operator import add, and_
+
+
+class SegmentTree:
+    DEFAULT = 0       # ① 생성되지 않은 구간의 값 (등록 여부는 False)
+    IDENTITY = 0      # ② 겹치지 않을 때 반환값 (Min: inf, Max: -inf, AND: True)
+    merge = staticmethod(add)  # ③ 자식 결과 결합 (add, min, max, and_)
+
+    def __init__(self, n):
+        self.n = n
+        self.tree = {}
+        self.lazy = {}
+
+    def update(self, left, right, val):
+        if left < right:
+            self._update(1, 0, self.n, left, right, val)
+
+    def query(self, left, right):
+        if left >= right:
+            return self.IDENTITY
+        return self._query(1, 0, self.n, left, right)
+
+    def _value(self, idx):
+        return self.tree.get(idx, self.DEFAULT)
+
+    def _apply(self, idx, start, end, val):
+        # ④ 현재 구간 갱신 (Add + Sum은 원소마다 val씩 더함)
+        self.tree[idx] = self._value(idx) + (end - start) * val
+
+        if end - start > 1:
+            # ⑤ 미전파 연산 결합 (Add는 누적, Set은 val로 덮어쓰기)
+            self.lazy[idx] = self.lazy.get(idx, 0) + val
+
+    def _push_down(self, idx, start, end):
+        if idx not in self.lazy:  # 0과 False도 유효한 Set 값
+            return
+
+        val = self.lazy.pop(idx)
+        mid = (start + end) // 2
+        self._apply(2 * idx, start, mid, val)
+        self._apply(2 * idx + 1, mid, end, val)
+
+    def _update(self, idx, start, end, left, right, val):
+        if right <= start or end <= left:
+            return
         if left <= start and end <= right:
             self._apply(idx, start, end, val)
             return
 
-        # Partial overlap
-        mid = (start + end) // 2
         self._push_down(idx, start, end)
+        mid = (start + end) // 2
+        self._update(2 * idx, start, mid, left, right, val)
+        self._update(2 * idx + 1, mid, end, left, right, val)
+        self.tree[idx] = self.merge(self._value(2 * idx), self._value(2 * idx + 1))
 
-        self._update(left, right, val, start, mid, idx * 2)
-        self._update(left, right, val, mid, end, idx * 2 + 1)
-
-        # Pull up
-        self.tree[idx] = self.tree[idx * 2] + self.tree[idx * 2 + 1]
-
-    def _query(self, left, right, start, end, idx):
-        # No overlap
+    def _query(self, idx, start, end, left, right):
         if right <= start or end <= left:
-            return 0
-
-        # Full overlap
+            return self.IDENTITY
         if left <= start and end <= right:
-            return self.tree[idx]
+            return self._value(idx)
 
-        # Partial overlap
-        mid = (start + end) // 2
         self._push_down(idx, start, end)
-
-        return (
-            self._query(left, right, start, mid, idx * 2)
-            + self._query(left, right, mid, end, idx * 2 + 1)
+        mid = (start + end) // 2
+        return self.merge(
+            self._query(2 * idx, start, mid, left, right),
+            self._query(2 * idx + 1, mid, end, left, right),
         )
+
+
+st = SegmentTree(8)
+st.update(0, 4, 3)  # [3, 3, 3, 3, 0, 0, 0, 0]
+st.update(2, 6, 2)  # [3, 3, 5, 5, 2, 2, 0, 0]
+assert st.query(0, 8) == 20
+assert st.query(2, 4) == 10
+assert st.query(3, 6) == 9
 ```
+
+### 문제별 변경해야 하는 부분
+
+③은 `staticmethod(...)` 안의 함수다. ④와 ⑤는 각각 `self.tree[idx] =`, `self.lazy[idx] =` 오른쪽에 넣을 표현식이다.
+
+| 연산 | ① DEFAULT | ② IDENTITY | ③ merge | ④ 현재 구간 갱신 | ⑤ lazy 갱신 |
+| --- | --- | --- | --- | --- | --- |
+| Add + Sum | `0` | `0` | `add` | `self._value(idx) + (end - start) * val` | `self.lazy.get(idx, 0) + val` |
+| Add + Min | `0` | `inf` | `min` | `self._value(idx) + val` | `self.lazy.get(idx, 0) + val` |
+| Add + Max | `0` | `-inf` | `max` | `self._value(idx) + val` | `self.lazy.get(idx, 0) + val` |
+| Set + Sum | `0` | `0` | `add` | `(end - start) * val` | `val` |
+| Set + AND | `False` | `True` | `and_` | `val` | `val` |
+
+[Range Module](https://leetcode.com/problems/range-module/description/)은 마지막 행에 해당한다. 미등록 구간은 `False`지만 조회 범위 밖은 AND 결과에 영향을 주지 않도록 `True`를 반환한다.
+
+## 참고 자료
+
+- https://www.notion.so/Segment-Tree-f9b8cb797a6d4c7e95eaf02167bc586a?pvs=21
+- https://leetcode.com/problems/range-sum-query-mutable/discuss/75784/Python%3A-Well-commented-solution-using-Segment-Trees
+- https://www.geeksforgeeks.org/segment-tree-efficient-implementation/
+- https://www.youtube.com/watch?v=ZBHKZF5w4YU
