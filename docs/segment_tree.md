@@ -1,10 +1,24 @@
 # Segment Tree
 
+## 기본 아이디어
+
+길이 N인 배열에서 연속된 부분 구간의 최솟값을 반복해서 찾는다고 하자. 매번 그 구간을 훑으면 한 번에 최대 O(N)이 걸린다. Segment Tree는 자주 쓰이는 구간의 최솟값을 미리 계산해 두고, 조회할 때 필요한 구간의 결과만 합쳐 O(log N)에 답한다.
+
+Merge Sort처럼 구간을 반씩 나누어 원소 하나까지 내려간다. 다시 올라올 때 왼쪽과 오른쪽 결과를 `min`으로 합치고 **각 구간의 결과를 트리에 남겨 다음 조회에서 재사용**한다.
+
+### 트리 구조
+
 구간을 반씩 나누고 각 노드에 구간 합, 최솟값, 최댓값 등을 저장한다. 아래 구현은 모두 Python `dict`를 사용한다.
 
 - 구간은 오른쪽 끝을 제외한 `[start, end)`로 통일한다. 예를 들어 `[2, 5)`는 인덱스 2, 3, 4를 포함한다.
 - 루트는 `1`, 왼쪽과 오른쪽 자식은 `2 * idx`, `2 * idx + 1`이다. 부모는 `idx // 2`다.
 - `mid = (start + end) // 2`로 나누면 두 자식의 범위는 `[start, mid)`, `[mid, end)`다.
+
+여기서 `idx`는 트리 노드의 번호이고, `start`와 `end`는 원본 데이터에서 그 노드가 담당하는 범위다. 예를 들어 루트가 `[0, 4)`이면 `tree[2]`는 원본 인덱스 0과 1을 합친 결과다.
+
+![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/a2506dc9-aad8-457a-af16-8afa9a65ae6b/Untitled.png)
+
+## Complexity
 
 | 구현 | 초기화 | 업데이트 | 조회 | 공간 |
 | --- | --- | --- | --- | --- |
@@ -13,11 +27,31 @@
 
 N은 전체 구간 길이, Q는 연산 횟수다. 시간은 딕셔너리 접근이 평균 O(1)일 때 기준이다. 첫 번째 구현은 모든 노드를 만들고, 두 번째 구현은 필요한 노드만 만든다.
 
+## 구현 방법
+
+- **딕셔너리로 전체 트리 생성** — 초기값이 주어지면 DFS로 모든 구간의 결과를 계산하고 노드 번호를 키로 저장한다.
+- **Dynamic Segment Tree** — [Range Module](https://leetcode.com/problems/range-module/description/)처럼 좌표 범위가 크고 초기 상태가 같으면 전체 트리를 미리 만들 필요가 없다. 필요한 노드만 저장하고 나머지는 기본값으로 해석한다.
+- 노드 번호 대신 왼쪽과 오른쪽 자식을 직접 참조하는 [Node 객체 구현](https://leetcode.com/problems/range-sum-query-mutable/discuss/75784/Python%3A-Well-commented-solution-using-Segment-Trees)도 가능하다.
+
 ## 1. Point Set + Range Min
+
+### 생성하기 (Build)
 
 초기값이 주어지면 리프에 각 값을 저장하고, 부모에 두 자식의 최솟값을 저장한다. 한 값을 바꿀 때는 그 위치를 포함하는 경로만 다시 계산한다.
 
-![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/a2506dc9-aad8-457a-af16-8afa9a65ae6b/Untitled.png)
+![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/64bd5c74-6a2c-4b70-82b4-b68660dbabda/Untitled.png)
+
+예를 들어 `values = [5, 2, 7, 4]`이면 다음 순서로 만든다.
+
+1. 루트 `[0, 4)`에서 시작해 구간을 반씩 나눈다. `end - start == 1`이면 리프이므로 `tree[idx] = values[start]`를 저장한다.
+2. 왼쪽 구간 `[0, 2)`에는 `min(5, 2) = 2`, 오른쪽 구간 `[2, 4)`에는 `min(7, 4) = 4`를 저장한다.
+3. 루트에는 `min(2, 4) = 2`를 저장한다. 두 자식을 처리한 뒤 부모를 계산하는 순서가 **후위 순회(Postorder DFS)**다.
+
+리프 N개와 내부 노드 N−1개를 합치면 총 **2N−1개**다. 각 노드를 한 번씩 방문하므로 생성 시간과 공간은 모두 O(N)이다. 딕셔너리에는 실제 노드 번호만 저장하므로 번호 사이에 빈칸이 있어도 된다.
+
+### 값 찾기 (Range Min Query)
+
+조회 구간을 `[left, right)`, 현재 노드의 구간을 `[start, end)`라고 하자. **조회 구간이 현재 노드 전체를 포함할 때** 저장된 값을 그대로 쓸 수 있다. 반대로 현재 노드가 조회 구간보다 넓으면 범위 밖의 값이 최솟값일 수 있으므로 더 내려가야 한다.
 
 | 조회 구간과 현재 노드의 관계 | 처리 |
 | --- | --- |
@@ -27,7 +61,25 @@ N은 전체 구간 길이, Q는 연산 횟수다. 시간은 딕셔너리 접근�
 
 ![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/b38c114c-7075-489f-a678-ec089d55e349/Untitled.png)
 
-![Untitled](https://s3-us-west-2.amazonaws.com/secure.notion-static.com/64bd5c74-6a2c-4b70-82b4-b68660dbabda/Untitled.png)
+예를 들어 위 트리에서 `query(1, 4)`를 실행하면 다음과 같다.
+
+1. **Partial overlap** — 루트 `[0, 4)`와 왼쪽 자식 `[0, 2)`는 일부만 겹치므로 각각 두 자식을 조회한다.
+2. **No overlap** — `[0, 1)`은 제외한다. `right <= start or end <= left`이면 `inf`를 반환한다.
+3. **Full overlap** — `[1, 2)`와 `[2, 4)`는 `left <= start and end <= right`를 만족하므로 각각 2와 4를 바로 반환한다. 특히 `[2, 4)`의 두 리프는 방문하지 않는다.
+
+재귀에서 돌아오면서 `min(min(inf, 2), 4) = 2`를 계산한다. 각 깊이에서 조회 구간의 양쪽 경계에 걸친 노드만 더 탐색하므로 O(log N)이 걸린다.
+
+### 값 하나 변경하기 (Point Set)
+
+`update(1, 8)`은 원본 인덱스 1의 값을 2에서 8로 바꾼다.
+
+1. 루트에서 `pos < mid`이면 왼쪽, 그 외에는 오른쪽으로 내려간다.
+2. 리프 `[1, 2)`의 값을 8로 덮어쓴다.
+3. 올라오면서 `[0, 2)`는 `min(5, 8) = 5`, 루트는 `min(5, 4) = 4`로 갱신한다.
+
+오른쪽 구간 `[2, 4)`에는 변경된 인덱스가 없으므로 저장된 4를 재사용한다. 리프에서 루트까지 한 경로만 갱신하므로 O(log N)이 걸린다.
+
+### 전체 코드
 
 ```python
 from math import inf
@@ -94,6 +146,14 @@ assert st.query(1, 4) == 4
 ```
 
 ## 2. Dynamic Segment Tree + Lazy Propagation
+
+### 왜 갱신을 미룰까?
+
+앞의 단일 위치 업데이트로 긴 구간을 하나씩 고치면 같은 부모를 여러 번 계산한다. 한 번의 순회로 처리해도 모든 리프를 바꾸면 최대 O(N)이 걸린다. 구간 합을 저장하는 경우 길이 8인 구간의 모든 값에 3을 더하면 합이 24만큼 증가한다는 사실을 자식에 내려가지 않고도 알 수 있다.
+
+Lazy Propagation은 **현재 노드의 결과를 즉시 갱신하고, 자식에게 전달하는 작업만 미룬다.** 나중에 구간 일부를 조회하거나 수정할 때 밀린 연산을 전달한다. 이렇게 하면 구간 업데이트도 O(log N)에 처리할 수 있다.
+
+### 핵심 동작 원리
 
 기본 템플릿은 **Range Add + Range Sum**이다. 길이 N인 구간 전체가 0으로 시작하므로 빈 딕셔너리 두 개로 시작할 수 있다.
 
