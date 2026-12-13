@@ -279,6 +279,116 @@ assert st.query(3, 6) == 9
 
 [Range Module](https://leetcode.com/problems/range-module/description/)은 마지막 행에 해당한다. 미등록 구간은 `False`지만 조회 범위 밖은 AND 결과에 영향을 주지 않도록 `True`를 반환한다.
 
+## 3. Lazy Propagation 단계별 예제
+
+위의 **Range Add + Range Sum** 템플릿으로 같은 트리에 연산을 하나씩 실행해 보자. 그림의 첫 숫자는 딕셔너리의 키인 `idx`다. **tree는 구간 합이고, lazy는 자식에게 전달할 원소당 증가량**이다. 그림에서 lazy를 생략한 노드는 전달할 값이 없다.
+
+| 현재 노드와 요청 구간의 관계 | Update | Query |
+| --- | --- | --- |
+| No overlap | 그대로 종료 | 합의 항등값 0 반환 |
+| Full overlap | `_apply`로 현재 합과 lazy 갱신 후 종료 | 저장된 합을 바로 반환 |
+| Partial overlap | Push Down → 자식 갱신 → Pull Up | Push Down → 자식 조회 → 결과 합산 |
+
+### ① Full overlap — 루트에 증가량 누적
+
+```python
+st = SegmentTree(8)
+st.update(0, 8, 3)
+assert st.tree == {1: 24}
+assert st.lazy == {1: 3}
+```
+
+`left <= start and end <= right`이므로 요청 범위가 루트 전체를 포함한다. `_apply`는 합에 `8 * 3 = 24`를 더하고, 나중에 자식에게 전달할 값으로 3을 기록한다. 자식은 아직 딕셔너리에 없다.
+
+```mermaid
+flowchart TD
+    A["1 · [0, 8) · tree = 24 · lazy = 3"]
+    A --> B["2 · [0, 4) · 미생성"]
+    A --> C["3 · [4, 8) · 미생성"]
+```
+
+같은 구간에 다시 2를 더해도 자식에 내려갈 필요가 없다.
+
+```python
+st.update(0, 8, 2)
+assert st.tree == {1: 40}  # 24 + 8 * 2
+assert st.lazy == {1: 5}   # 3 + 2
+```
+
+이제 원소 8개는 모두 5다. 루트의 합 40에는 두 번의 갱신이 이미 포함되어 있다.
+
+### ② Partial overlap — 자식에 내려가기 전 Push Down
+
+이번에는 `st.update(0, 4, 2)`를 호출한다. 아래 ②~④는 이 **한 번의 호출** 안에서 일어나는 과정이다.
+
+루트의 왼쪽 절반만 바뀌므로 먼저 `_push_down`으로 기존 증가량 5를 전달한다. `self.lazy.pop(1)`로 부모의 기록을 꺼내고 양쪽 자식에 각각 `_apply`를 호출한다.
+
+```mermaid
+flowchart TD
+    A["1 · [0, 8) · tree = 40"]
+    A --> B["2 · [0, 4) · tree = 20 · lazy = 5"]
+    A --> C["3 · [4, 8) · tree = 20 · lazy = 5"]
+```
+
+**오른쪽도 갱신하는 이유는?** 기존의 5는 양쪽 모두에 적용된 값이다. 오른쪽에 전달하지 않고 부모의 기록을 지우면 나중에 오른쪽 합을 0으로 읽게 된다. 이번에 새로 더할 2만 왼쪽에 한정된다.
+
+### ③ 자식에서 Full overlap과 No overlap 처리
+
+- 왼쪽 `[0, 4)`는 Full overlap이다. 합은 `20 + 4 * 2 = 28`, lazy는 `5 + 2 = 7`이 된다. 손자에게는 아직 전달하지 않는다.
+- 오른쪽 `[4, 8)`는 No overlap이다. `right <= start`가 성립하므로 합 20과 lazy 5를 그대로 둔다.
+
+```mermaid
+flowchart TD
+    A["1 · [0, 8) · tree = 40 (재계산 전)"]
+    A --> B["2 · [0, 4) · tree = 28 · lazy = 7"]
+    A --> C["3 · [4, 8) · tree = 20 · lazy = 5"]
+```
+
+### ④ Pull Up — 재귀에서 돌아오며 부모 합 갱신
+
+두 자식의 합을 더해 루트를 `28 + 20 = 48`로 바꾼다. 자식들의 합에 각 증가량이 반영되어 있으므로 lazy를 다시 더하면 중복 계산된다.
+
+```mermaid
+flowchart TD
+    A["1 · [0, 8) · tree = 48"]
+    A --> B["2 · [0, 4) · tree = 28 · lazy = 7"]
+    A --> C["3 · [4, 8) · tree = 20 · lazy = 5"]
+```
+
+```python
+st.update(0, 4, 2)  # ②~④ 실행 후 [7, 7, 7, 7, 5, 5, 5, 5]
+assert st.tree == {1: 48, 2: 28, 3: 20}
+assert st.lazy == {2: 7, 3: 5}
+```
+
+### ⑤ Query — 언제 lazy를 전파할까?
+
+**왼쪽 전체를 조회하면** 노드 2에서 Full overlap이 된다. 이미 합 28을 알고 있으므로 lazy 7은 그대로 둔다. 오른쪽은 겹치지 않아 0을 반환한다.
+
+```python
+assert st.query(0, 4) == 28
+assert st.lazy == {2: 7, 3: 5}
+```
+
+**왼쪽의 절반만 조회하면** 노드 2에서 Partial overlap이 된다. 이때 `_push_down`이 lazy 7을 두 손자에게 전달한다. 각 손자의 구간 길이가 2이므로 합은 각각 14다.
+
+```mermaid
+flowchart TD
+    A["1 · [0, 8) · tree = 48"]
+    A --> B["2 · [0, 4) · tree = 28"]
+    A --> C["3 · [4, 8) · tree = 20 · lazy = 5"]
+    B --> D["4 · [0, 2) · tree = 14 · lazy = 7"]
+    B --> E["5 · [2, 4) · tree = 14 · lazy = 7"]
+```
+
+```python
+assert st.query(0, 2) == 14
+assert st.tree == {1: 48, 2: 28, 3: 20, 4: 14, 5: 14}
+assert st.lazy == {3: 5, 4: 7, 5: 7}
+```
+
+조회 결과에는 노드 4의 합 14만 포함된다. **조회 중에도 딕셔너리의 내용은 바뀔 수 있다.** 기존 증가량을 아래로 옮겼을 뿐 각 원소의 값은 그대로이므로 부모 합을 다시 계산할 필요는 없다.
+
 ## 참고 자료
 
 - https://www.notion.so/Segment-Tree-f9b8cb797a6d4c7e95eaf02167bc586a?pvs=21
