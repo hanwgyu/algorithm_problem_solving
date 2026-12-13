@@ -127,11 +127,15 @@ class MinSegmentTree:
         return self._query(1, 0, self.n, left, right)
 
     def _query(self, idx, start, end, left, right):
+        # No overlap — 결과에 영향을 주지 않는 항등값 반환
         if right <= start or end <= left:
             return inf
+
+        # Full overlap — 조회 범위가 현재 구간 전체를 포함하므로 저장된 값 반환
         if left <= start and end <= right:
             return self.tree[idx]
 
+        # Partial overlap — 두 자식의 조회 결과를 결합
         mid = (start + end) // 2
         return min(
             self._query(2 * idx, start, mid, left, right),
@@ -214,24 +218,34 @@ class SegmentTree:
         self._apply(2 * idx + 1, mid, end, val)
 
     def _update(self, idx, start, end, left, right, val):
+        # No overlap — 변경 없이 종료
         if right <= start or end <= left:
             return
+
+        # Full overlap — 업데이트 범위가 현재 구간 전체를 포함하므로 한 번에 갱신
         if left <= start and end <= right:
             self._apply(idx, start, end, val)
             return
 
+        # Partial overlap — 밀린 갱신을 자식에게 전달한 뒤 양쪽 자식 갱신
         self._push_down(idx, start, end)
         mid = (start + end) // 2
         self._update(2 * idx, start, mid, left, right, val)
         self._update(2 * idx + 1, mid, end, left, right, val)
+
+        # Pull up — 갱신된 두 자식의 값으로 부모를 다시 계산
         self.tree[idx] = self.merge(self._value(2 * idx), self._value(2 * idx + 1))
 
     def _query(self, idx, start, end, left, right):
+        # No overlap — 결과에 영향을 주지 않는 항등값 반환
         if right <= start or end <= left:
             return self.IDENTITY
+
+        # Full overlap — 조회 범위가 현재 구간 전체를 포함하므로 저장된 값 반환
         if left <= start and end <= right:
             return self._value(idx)
 
+        # Partial overlap — 밀린 갱신을 자식에게 전달한 뒤 두 자식의 조회 결과를 결합
         self._push_down(idx, start, end)
         mid = (start + end) // 2
         return self.merge(
