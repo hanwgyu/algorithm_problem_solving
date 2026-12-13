@@ -123,3 +123,106 @@ def update(self, index: int, val: int) -> None:
             self.segment_tree[pos] = self.segment_tree[2*pos+1] + self.segment_tree[2*pos+2]
         updateInTree()
 ```
+
+
+
+---
+## Lazy Propogation
+
+느리게 갱신되는 세그먼트 트리(Segment Tree with Lazy Propagation)는 특정 구간 [left, right] 전체에 값을 더하거나 변경하는 작업을 O(\(\log \) N)에 처리하기 위한 기법입니다.
+일반 세그먼트 트리로 구간 전체를 수정하려면 리프 노드까지 전부 내려가야 하므로 O(N)이 걸리지만, Lazy Propagation은 당장 필요하지 않은 업데이트를 lazy 배열에 미뤄두었다가 나중에 그 노드를 방문할 때만 자식에게 물려주는 방식을 사용합니다.
+
+
+
+핵심 동작 원리
+
+1. lazy 배열 추가: tree와 똑같은 크기(4 * N)의 lazy 배열을 만들어 각 노드에 밀린 업데이트 값을 저장합니다.
+2. 전파(_push) 함수: 어떤 노드에 방문했을 때 lazy[node] != 0이면 다음 두 가지를 수행합니다.
+  - 현재 노드의 tree[node]에 (구간 길이) * lazy[node]만큼 반영합니다.
+  - 리프 노드가 아니라면 왼쪽/오른쪽 자식 노드의 lazy에 값을 넘겨주고, 자신의 lazy[node]는 0으로 초기화합니다.
+3. 구간 업데이트(_update_range): 현재 노드의 구간이 업데이트하려는 범위에 완전히 포함되면, 더 이상 아래로 내려가지 않고 현재 노드에 값을 반영한 뒤 자식들에게 lazy만 남기고 즉시 종료합니다.
+
+```py
+class LazySegmentTree:
+    def __init__(self, arr):
+        self.n = len(arr)
+        self.arr = arr
+        self.tree = [0] * (4 * self.n)
+        self.lazy = [0] * (4 * self.n)  # 밀린 업데이트를 저장할 배열
+        self._build(1, 0, self.n - 1)
+
+    def _build(self, node, start, end):
+        if start == end:
+            self.tree[node] = self.arr[start]
+            return
+        mid = (start + end) // 2
+        self._build(node * 2, start, mid)
+        self._build(node * 2 + 1, mid + 1, end)
+        self.tree[node] = self.tree[node * 2] + self.tree[node * 2 + 1]
+
+    # 밀린 업데이트(lazy)를 현재 노드에 반영하고 자식에게 물려주는 함수
+    def _push(self, node, start, end):
+        if self.lazy[node] != 0:
+            # 1. 현재 노드의 구간 길이만큼 값 반영
+            self.tree[node] += (end - start + 1) * self.lazy[node]
+            
+            # 2. 리프 노드가 아니면 자식 노드의 lazy로 전파
+            if start != end:
+                self.lazy[node * 2] += self.lazy[node]
+                self.lazy[node * 2 + 1] += self.lazy[node]
+                
+            # 3. 현재 노드의 lazy 초기화
+            self.lazy[node] = 0
+
+    # 구간 업데이트: [left, right] 구간의 모든 원소에 val을 더함 -> O(log N)
+    def update_range(self, left, right, val):
+        self._update_range(1, 0, self.n - 1, left, right, val)
+
+    def _update_range(self, node, start, end, left, right, val):
+        # 방문한 노드에 밀린 작업이 있다면 먼저 처리
+        self._push(node, start, end)
+
+        # 범위를 완전히 벗어난 경우
+        if right < start or end < left:
+            return
+
+        # 범위에 완전히 포함되는 경우: 여기서 멈추고 lazy만 남김!
+        if left <= start and end <= right:
+            self.tree[node] += (end - start + 1) * val
+            if start != end:
+                self.lazy[node * 2] += val
+                self.lazy[node * 2 + 1] += val
+            return
+
+        mid = (start + end) // 2
+        self._update_range(node * 2, start, mid, left, right, val)
+        self._update_range(node * 2 + 1, mid + 1, end, left, right, val)
+        self.tree[node] = self.tree[node * 2] + self.tree[node * 2 + 1]
+
+    # 구간 합 조회: [left, right] 구간의 합 반환 -> O(log N)
+    def query(self, left, right):
+        return self._query(1, 0, self.n - 1, left, right)
+
+    def _query(self, node, start, end, left, right):
+        # 조회할 때도 밀린 작업이 있다면 먼저 처리해야 정확한 값이 나옴
+        self._push(node, start, end)
+
+        if right < start or end < left:
+            return 0
+        if left <= start and end <= right:
+            return self.tree[node]
+
+        mid = (start + end) // 2
+        return (self._query(node * 2, start, mid, left, right) +
+                self._query(node * 2 + 1, mid + 1, end, left, right))
+
+# 사용 예시
+arr = [1, 2, 3, 4, 5]
+seg = LazySegmentTree(arr)
+
+print(seg.query(0, 4))      # 전체 합: 15
+seg.update_range(1, 3, 10)  # 인덱스 1~3([2, 3, 4])에 각각 10씩 더함 -> [1, 12, 13, 14, 5]
+print(seg.query(0, 4))      # 전체 합: 45
+print(seg.query(2, 4))      # 13 + 14 + 5 = 32
+
+```
