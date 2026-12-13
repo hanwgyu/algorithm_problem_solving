@@ -259,6 +259,24 @@ class FenwickTree:
 
 모든 인덱스는 1-based이며, `update`에는 `1 <= i <= n`을 전달해야 한다.
 
+
+### Build
+```py
+class FenwickTree:
+    def __init__(self, arr):
+        self.n = len(arr)
+        # 1-based indexing copy of arr
+        self.bit = [0] + arr[:]
+        
+        for i in range(1, self.n + 1):
+            parent = i + (i & -i)
+            if parent <= self.n:
+                self.bit[parent] += self.bit[i]
+```
+
+각 array에 더해놓고, parent하나에만 더함. 그러면 그 parent는 이미 이전 child들의 합을 가지고 있기 때문에 자기 자신도 parent에게만 더해주면 자동으로 propagate됨.
+
+
 ---
 
 ## 6. LeetCode 1649 — Create Sorted Array Through Instructions
