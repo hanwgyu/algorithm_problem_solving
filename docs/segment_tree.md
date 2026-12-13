@@ -149,7 +149,7 @@ st.update(1, 8)
 assert st.query(1, 4) == 4
 ```
 
-### Ex) [715. Range Module](https://leetcode.com/problems/range-module/)
+### [715. Range Module](https://leetcode.com/problems/range-module/) 기본구현
 
 ```py
 class SegmentTree:
@@ -226,54 +226,73 @@ Lazy Propagation은 **현재 노드의 결과를 즉시 갱신하고, 자식에�
 - **Partial overlap**이면 자식에게 기존 `lazy`를 전달한다. 업데이트 후에는 두 자식의 AND로 부모를 갱신한다.
 
 ```python
-class RangeModule:
+class SegmentTree:
     def __init__(self):
         self.tree = {}
         self.lazy = {}
 
-    def addRange(self, left, right):
-        self._update(1, 0, 10**9, left, right, True)
+    def update(self, query_start, query_end, val):
+        self._update(query_start, query_end, 1, 10**9, 1, val)
 
-    def removeRange(self, left, right):
-        self._update(1, 0, 10**9, left, right, False)
-
-    def queryRange(self, left, right):
-        return self._query(1, 0, 10**9, left, right)
-
-    def _push_down(self, idx):
-        if idx in self.lazy:  # False도 전달해야 함
-            val = self.lazy.pop(idx)
-            for child in (2 * idx, 2 * idx + 1):
-                self.tree[child] = self.lazy[child] = val
-
-    def _update(self, idx, start, end, left, right, val):
-        if right <= start or end <= left:  # No overlap
-            return
-        if left <= start and end <= right:  # Full overlap
-            self.tree[idx] = self.lazy[idx] = val
+    def _update(self, query_start, query_end, root_start, root_end, idx, val):
+        # no overlap
+        if root_end <= query_start or query_end <= root_start:
             return
 
-        # Partial overlap
+        # fully overlap
+        if query_start <= root_start and root_end <= query_end:
+            self.tree[idx] = val
+            self.lazy[idx] = val
+            return
+
+        # half overlap
         self._push_down(idx)
-        mid = (start + end) // 2
-        self._update(2 * idx, start, mid, left, right, val)
-        self._update(2 * idx + 1, mid, end, left, right, val)
+        mid = (root_start+root_end)//2
+        self._update(query_start, query_end, root_start, mid, 2*idx, val)
+        self._update(query_start, query_end, mid, root_end, 2*idx+1, val)
+        self.tree[idx] = self.tree.get(2*idx, False) and self.tree.get(2*idx+1, False) 
 
-        # Pull up
-        self.tree[idx] = self.tree.get(2 * idx, False) and self.tree.get(2 * idx + 1, False)
+    def query(self, query_start, query_end) -> bool:
+        return self._query(query_start, query_end, 1, 10**9, 1)
 
-    def _query(self, idx, start, end, left, right):
-        if right <= start or end <= left:  # No overlap
+    def _query(self, query_start, query_end, root_start, root_end, idx) -> bool:
+        # no overlap
+        if root_end <= query_start or query_end <= root_start:
             return True
-        if left <= start and end <= right:  # Full overlap
+        # fully overlap
+        if query_start <= root_start and root_end <= query_end:
             return self.tree.get(idx, False)
 
-        # Partial overlap
+        # partial overlap
         self._push_down(idx)
-        mid = (start + end) // 2
-        return self._query(2 * idx, start, mid, left, right) and self._query(
-            2 * idx + 1, mid, end, left, right
-        )
+        mid = (root_start+root_end)//2
+        l = self._query(query_start, query_end, root_start, mid, 2*idx)
+        r = self._query(query_start, query_end, mid, root_end, 2*idx+1)
+        return l and r
+
+    def _push_down(self, idx):
+        # root_start - root end의 바로 아래 자식에게 propagate
+        if idx not in self.lazy:
+            return
+
+        val = self.lazy[idx]
+        self.lazy[2*idx] = self.lazy[2*idx+1] = val
+        self.tree[2*idx] = self.tree[2*idx+1] = val
+        del self.lazy[idx]
+
+class RangeModule:
+
+    def __init__(self):
+        self.tree = SegmentTree()
+
+    def addRange(self, left, right):
+        self.tree.update(left, right, True)
+
+    def removeRange(self, left, right):
+        self.tree.update(left, right, False)
+
+    def queryRange(self, left, right):
+        return self.tree.query(left, right)
 ```
 
 ## 3. Lazy Propagation 단계별 예제
