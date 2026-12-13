@@ -1,3 +1,6 @@
+from functools import lru_cache
+from typing import List
+
 # 문제 해설: 돌을 1,2,3개중 가져가는데, 가져간 돌들의 values 가 최대가 되어야 한다. 
 # 두 선수가 자기가 이길 수 있게 플레이했을때 이기게 되는 선수는?
 
@@ -10,6 +13,50 @@
 # 두개가 나오면 애매함..
 
 class Solution:
+    # Bottom-up DP — Time O(N), Space O(N)
+    def stoneGameIII(self, stoneValue: List[int]) -> str:
+        N = len(stoneValue)
+        # dp[i] = i부터 시작할 때 현재 플레이어가 얻을 수 있는 최대 점수 차이
+        dp = [0] * (N + 1)
+        for i in range(N - 1, -1, -1):
+            dp[i] = float('-inf')
+            stone_score = 0
+            for j in range(i, min(i + 3, N)):
+                stone_score += stoneValue[j]
+                dp[i] = max(dp[i], stone_score - dp[j + 1])
+
+        if dp[0] > 0:
+            return "Alice"
+        if dp[0] < 0:
+            return "Bob"
+        return "Tie"
+
+    # DFS + Memoization — Time O(N), Space O(N)
+    # N이 크면 Python 재귀 깊이 제한에 걸릴 수 있음.
+    def stoneGameIII(self, stoneValue: List[int]) -> str:
+        N = len(stoneValue)
+
+        @lru_cache(maxsize=None)
+        def dfs(i: int) -> int:
+            if i == N:
+                return 0
+
+            max_diff = float('-inf')
+            stone_score = 0
+            for j in range(i, min(i + 3, N)):
+                stone_score += stoneValue[j]
+                # 다음 턴은 상대방 관점이므로 상대방의 최대 점수 차이를 뺀다.
+                max_diff = max(max_diff, stone_score - dfs(j + 1))
+            return max_diff
+
+        score_diff = dfs(0)
+        if score_diff > 0:
+            return "Alice"
+        if score_diff < 0:
+            return "Bob"
+        return "Tie"
+
+    # 기존 풀이
     def stoneGameIII(self, A: List[int]) -> str:
         N = len(A)
         dp = [0] * (N+1)
