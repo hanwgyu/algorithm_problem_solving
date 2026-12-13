@@ -274,7 +274,10 @@ class FenwickTree:
                 self.bit[parent] += self.bit[i]
 ```
 
+O(N).
 각 array에 더해놓고, parent하나에만 더함. 그러면 그 parent는 이미 이전 child들의 합을 가지고 있기 때문에 자기 자신도 parent에게만 더해주면 자동으로 propagate됨.
+
+Update함수를 사용해서 O(NlogN)으로 하는것보다 훨씬 효율적.
 
 
 ---
