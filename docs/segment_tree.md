@@ -149,6 +149,68 @@ st.update(1, 8)
 assert st.query(1, 4) == 4
 ```
 
+### Ex) [715. Range Module](https://leetcode.com/problems/range-module/)
+
+```py
+class SegmentTree:
+    def __init__(self):
+        self.tree = {}
+        self.lazy = {}
+
+    def update(self, query_start, query_end, val):
+        self._update(query_start, query_end, 1, 10**9, 1, val)
+
+    def _update(self, query_start, query_end, root_start, root_end, idx, val):
+        # no overlap
+        if root_end <= query_start or query_end <= root_start:
+            return
+        # leaf node
+        if root_end - root_start == 1:
+            self.tree[idx] = val
+            return
+
+        # full overlap + half overlap
+        # full overlap의 경우에도 child를 전부 업데이트해야함.
+
+        mid = (root_start+root_end)//2
+        self._update(query_start, query_end, root_start, mid, 2*idx, val)
+        self._update(query_start, query_end, mid, root_end, 2*idx+1, val)
+        self.tree[idx] = self.tree.get(2*idx, False) and self.tree.get(2*idx+1, False) 
+
+    def query(self, query_start, query_end) -> bool:
+        return self._query(query_start, query_end, 1, 10**9, 1)
+
+    def _query(self, query_start, query_end, root_start, root_end, idx) -> bool:
+        # no overlap
+        if root_end <= query_start or query_end <= root_start:
+            return True
+        # fully overlap
+        if query_start <= root_start and root_end <= query_end:
+            return self.tree.get(idx, False)
+
+        # partial overlap
+        mid = (root_start+root_end)//2
+        l = self._query(query_start, query_end, root_start, mid, 2*idx)
+        r = self._query(query_start, query_end, mid, root_end, 2*idx+1)
+        return l and r
+
+
+class RangeModule:
+
+    def __init__(self):
+        self.tree = SegmentTree()
+
+    def addRange(self, left, right):
+        self.tree.update(left, right, True)
+
+    def removeRange(self, left, right):
+        self.tree.update(left, right, False)
+
+    def queryRange(self, left, right):
+        return self.tree.query(left, right)
+```
+
+
 ## 2. Dynamic Segment Tree + Lazy Propagation
 
 ### 왜 갱신을 미룰까?
