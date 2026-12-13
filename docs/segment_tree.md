@@ -152,6 +152,7 @@ class LazySegmentTree:
         self._build(1, 0, self.n - 1)
 
     def _build(self, node, start, end):
+        # postorder
         if start == end:
             self.tree[node] = self.arr[start]
             return
