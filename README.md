@@ -249,7 +249,7 @@
 | 245 | BFS | Minimum Cost to Make at Least One Valid Path in a Grid | [LeetCode](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) | [A](Leetcode/1368.py) | + | 4 | 1293번과 유사함 |
 | 246 | DP | Stone Game III | [LeetCode](https://leetcode.com/problems/stone-game-iii/) | [A](Leetcode/1406.py) | -! | 4 | 게임이론? 모르겠음.. |
 | 247 | DP | Stone Game II | [LeetCode](https://leetcode.com/problems/stone-game-ii/) | [A](Leetcode/1140.py) | -! | 3 | 게임이론, lru_cache |
-| 248 | DP | Stone Game IV | [LeetCode](https://leetcode.com/problems/stone-game-iv/) | [A](Leetcode/1510.py) | + | 4 | 게임이론, lru_cache, 재밌음! |
+| 248 | DP | Stone Game IV | [LeetCode](https://leetcode.com/problems/stone-game-iv/) | [A](Leetcode/1510.py) | + | 4 | 게임이론, Bottom-up / Top-down DP. 상대에게 패배 상태를 넘길 수 있으면 승리. 재밌음! |
 | 249 | DP | Stone Game VIII | [LeetCode](https://leetcode.com/problems/stone-game-viii/) | [A](Leetcode/1872.py) | --! | 4 | Stone Game 시리즈중 제일 어렵고 중요함. |
 | 250 | Stack | Car Fleet II | [LeetCode](https://leetcode.com/problems/car-fleet-ii/) | [A](Leetcode/1776.py) | -! | 4 | Trapping rain water 과 비슷한 문제. 어려움. |
 | 251 | BFS | Optimal Account Balancing | [LeetCode](https://leetcode.com/problems/optimal-account-balancing/) | [A](Leetcode/465.py) | -! | 4 | BFS만 쓰는 문제인데 , 어려움. |
